@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1142930_FinalTerm — 九路圍棋 3D</title>
+  <meta name="description" content="1142930_FinalTerm 視窗程式設計期末作業：沉浸式 3D 九路圍棋 Web 版，完整實作提子、氣、打吃、眼與活棋、禁著點、打劫、數子法與比目法、讓子棋、背景音樂與音效。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="theme-kaya stones-classic">
+  <!-- Fullscreen Ambient Atmosphere Canvas -->
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">1142930_FinalTerm</span>
+        <div class="brand-titles">
+          <h1>九路圍棋 3D</h1>
+          <p class="brand-subtitle">沉浸式立體對弈 · 完整九路圍棋規則</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" id="btn-rules" class="btn btn-ghost" title="查看九路圍棋規則說明">
+          <span class="btn-icon" aria-hidden="true">📜</span>
+          <span>規則圖鑑</span>
+        </button>
+        <button type="button" id="btn-bgm-quick" class="btn btn-ghost" title="快速開關背景音樂">
+          <span class="btn-icon" aria-hidden="true">♫</span>
+          <span id="bgm-quick-label">音樂：開</span>
+        </button>
+        <button type="button" id="btn-new-game" class="btn btn-primary" title="立即重新開始對局">
+          <span class="btn-icon" aria-hidden="true">✦</span>
+          <span>開新對局</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Arena -->
+    <main class="arena">
+      <!-- Left Sidebar: Players & Game Setup -->
+      <aside class="panel-left">
+        <!-- Player Black Card -->
+        <section id="card-black" class="card player-card player-black is-active" aria-label="黑方狀態">
+          <div class="player-head">
+            <div class="mini-stone-3d mini-black" aria-hidden="true"></div>
+            <div class="player-meta">
+              <div class="player-name-row">
+                <h2 class="player-name">黑方</h2>
+                <span id="black-role-label" class="role-tag">先手</span>
+              </div>
+              <span id="black-status" class="player-status">輪到落子</span>
+            </div>
+          </div>
+          <div class="player-stats">
+            <div class="stat-box">
+              <span class="stat-label">提子數</span>
+              <span id="black-captures" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">盤上活子</span>
+              <span id="black-stones-count" class="stat-value">0</span>
+            </div>
+          </div>
+          <div id="black-prisoner-tray" class="prisoner-tray" aria-label="黑方俘獲白子預覽"></div>
+        </section>
+
+        <!-- Player White Card -->
+        <section id="card-white" class="card player-card player-white" aria-label="白方狀態">
+          <div class="player-head">
+            <div class="mini-stone-3d mini-white" aria-hidden="true"></div>
+            <div class="player-meta">
+              <div class="player-name-row">
+                <h2 class="player-name">白方</h2>
+                <span id="white-role-label" class="role-tag">後手 / 貼目</span>
+              </div>
+              <span id="white-status" class="player-status">等待對手</span>
+            </div>
+          </div>
+          <div class="player-stats">
+            <div class="stat-box">
+              <span class="stat-label">提子數</span>
+              <span id="white-captures" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">盤上活子</span>
+              <span id="white-stones-count" class="stat-value">0</span>
+            </div>
+          </div>
+          <div id="white-prisoner-tray" class="prisoner-tray" aria-label="白方俘獲黑子預覽"></div>
+        </section>
+
+        <!-- Game Setup Card -->
+        <section class="card setup-card">
+          <h3 class="card-title">對局設定</h3>
+
+          <label class="field">
+            <span class="field-label">對戰模式</span>
+            <select id="select-mode" class="field-select">
+              <option value="pvp">雙人同機對弈</option>
+              <option value="ai-white" selected>人機對弈（執黑先手）</option>
+              <option value="ai-black">人機對弈（執白後手）</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field-label">讓子設定</span>
+            <select id="select-handicap" class="field-select">
+              <option value="0" selected>分先（無讓子，黑先）</option>
+              <option value="2">讓二子（白先）</option>
+              <option value="3">讓三子（白先）</option>
+              <option value="4">讓四子（白先）</option>
+              <option value="5">讓五子（白先）</option>
+              <option value="6">讓六子（白先）</option>
+              <option value="7">讓七子（白先）</option>
+              <option value="8">讓八子（白先）</option>
+              <option value="9">讓九子（白先）</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field-label">勝負計法</span>
+            <select id="select-scoring" class="field-select">
+              <option value="chinese" selected>數子法（台灣／中國）</option>
+              <option value="japanese">比目法（日本／韓國）</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field-label">白方貼目</span>
+            <select id="select-komi" class="field-select">
+              <option value="0">0 目（無貼目）</option>
+              <option value="0.5">0.5 目（讓子常用）</option>
+              <option value="3.75">3.75 目（中國數子半子）</option>
+              <option value="5.5">5.5 目</option>
+              <option value="6.5" selected>6.5 目（標準常用）</option>
+              <option value="7.5">7.5 目</option>
+            </select>
+          </label>
+
+          <button type="button" id="btn-apply-setup" class="btn btn-primary btn-block">
+            套用並開始新局
+          </button>
+        </section>
+      </aside>
+
+      <!-- Center 3D Stage -->
+      <section class="stage-center" aria-label="3D 九路圍棋棋盤舞台">
+        <!-- Status / Turn Banner -->
+        <div class="status-banner">
+          <div id="turn-indicator" class="turn-indicator">
+            <span id="turn-stone-dot" class="turn-dot is-black" aria-hidden="true"></span>
+            <span id="turn-text">輪到黑方落子</span>
+            <span class="move-pill">第 <strong id="move-count">0</strong> 手</span>
+          </div>
+          <div id="status-message" class="status-message" role="status" aria-live="polite">
+            空盤開局，點擊線的交叉點即可落子
+          </div>
+        </div>
+
+        <!-- Dead-Stone Confirmation Banner (Scoring Phase Only) -->
+        <div id="scoring-banner" class="scoring-banner hidden" role="region" aria-label="終局點目確認">
+          <div class="scoring-banner-info">
+            <strong>終局點目階段</strong>
+            <span>點擊棋盤上任一棋子可標記／取消「死子」（整塊聯動），確認無誤後結算勝負。</span>
+            <div id="live-score-preview" class="live-score-preview">黑 0 — 白 6.5</div>
+          </div>
+          <div class="scoring-banner-actions">
+            <button type="button" id="btn-auto-dead" class="btn btn-secondary">自動判斷死子</button>
+            <button type="button" id="btn-resume-play" class="btn btn-ghost">返回對局</button>
+            <button type="button" id="btn-confirm-score" class="btn btn-primary">確認結算勝負</button>
+          </div>
+        </div>
+
+        <!-- 3D Scene Viewport -->
+        <div id="scene-viewport" class="scene-viewport" title="拖曳空白處可自由旋轉 3D 視角">
+          <div id="scene-camera" class="scene-camera">
+            <!-- Tea-Room Wooden Table Plane -->
+            <div class="table-surface" aria-hidden="true"></div>
+
+            <!-- Left 3D Go Bowl (Black Stones) -->
+            <div class="go-bowl bowl-black" aria-hidden="true">
+              <div class="bowl-shadow"></div>
+              <div class="bowl-body">
+                <div class="bowl-rim">
+                  <div class="bowl-well">
+                    <div class="bowl-pile pile-black"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="bowl-tag">黑棋罐 · <span id="bowl-black-count">0</span></div>
+            </div>
+
+            <!-- 3D Goban Slab -->
+            <div id="goban-3d" class="goban-3d">
+              <div class="goban-shadow" aria-hidden="true"></div>
+
+              <!-- 3D Extruded Side Thickness -->
+              <div class="goban-face goban-front" aria-hidden="true">
+                <span class="goban-engraving">九路圍棋 · 1142930</span>
+              </div>
+              <div class="goban-face goban-back" aria-hidden="true"></div>
+              <div class="goban-face goban-left" aria-hidden="true"></div>
+              <div class="goban-face goban-right" aria-hidden="true"></div>
+
+              <!-- Top Playing Surface -->
+              <div class="goban-top">
+                <div class="goban-grain" aria-hidden="true"></div>
+                <div class="goban-specular" aria-hidden="true"></div>
+
+                <!-- Board Coordinates -->
+                <div class="board-coords board-coords-top" aria-hidden="true"></div>
+                <div class="board-coords board-coords-bottom" aria-hidden="true"></div>
+                <div class="board-coords board-coords-left" aria-hidden="true"></div>
+                <div class="board-coords board-coords-right" aria-hidden="true"></div>
+
+                <!-- Inner exact 9x9 Play Area (1:1 alignment for SVG, Canvas, Intersections) -->
+                <div id="board-inner" class="board-inner">
+                  <svg id="board-grid-svg" class="board-grid-svg" viewBox="0 0 900 900" aria-hidden="true"></svg>
+                  <div id="territory-layer" class="territory-layer" aria-hidden="true"></div>
+                  <div id="intersections-layer" class="intersections-layer" role="grid" aria-label="九路圍棋棋盤交叉點"></div>
+                  <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right 3D Go Bowl (White Stones) -->
+            <div class="go-bowl bowl-white" aria-hidden="true">
+              <div class="bowl-shadow"></div>
+              <div class="bowl-body">
+                <div class="bowl-rim">
+                  <div class="bowl-well">
+                    <div class="bowl-pile pile-white"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="bowl-tag">白棋罐 · <span id="bowl-white-count">0</span></div>
+            </div>
+          </div>
+
+          <!-- Calligraphy Combo / Event Banner Overlay -->
+          <div id="combo-banner" class="combo-banner" aria-hidden="true"></div>
+
+          <!-- Drag Orbit Hint -->
+          <div class="orbit-hint" aria-hidden="true">拖曳四周桌面可旋轉視角</div>
+        </div>
+
+        <!-- Primary Action Bar -->
+        <div class="action-bar">
+          <button type="button" id="btn-pass" class="btn btn-secondary">
+            <span class="btn-icon" aria-hidden="true">⤸</span>
+            <span>虛著 / 停一手</span>
+          </button>
+          <button type="button" id="btn-undo" class="btn btn-secondary">
+            <span class="btn-icon" aria-hidden="true">↺</span>
+            <span>悔棋</span>
+          </button>
+          <button type="button" id="btn-resign" class="btn btn-danger">
+            <span class="btn-icon" aria-hidden="true">⚑</span>
+            <span>認輸</span>
+          </button>
+          <button type="button" id="btn-toggle-numbers" class="btn btn-toggle" aria-pressed="false">
+            <span class="btn-icon" aria-hidden="true">#</span>
+            <span>顯示手數</span>
+          </button>
+          <button type="button" id="btn-toggle-assist" class="btn btn-toggle" aria-pressed="true">
+            <span class="btn-icon" aria-hidden="true">◎</span>
+            <span>氣與眼分析</span>
+          </button>
+        </div>
+
+        <!-- 3D Camera Controls Bar -->
+        <div class="camera-bar">
+          <div class="cam-presets" role="group" aria-label="視角預設">
+            <button type="button" class="chip is-active" data-cam="classic">3D 沉浸</button>
+            <button type="button" class="chip" data-cam="low">低角臨場</button>
+            <button type="button" class="chip" data-cam="top">2D 俯視</button>
+          </div>
+          <div class="cam-sliders">
+            <label class="slider-inline">
+              <span>俯仰</span>
+              <input type="range" id="slider-tilt" min="0" max="58" step="1" value="36" />
+              <span id="label-tilt" class="slider-val">36°</span>
+            </label>
+            <label class="slider-inline">
+              <span>旋轉</span>
+              <input type="range" id="slider-yaw" min="-45" max="45" step="1" value="0" />
+              <span id="label-yaw" class="slider-val">0°</span>
+            </label>
+          </div>
+          <div class="cam-utils">
+            <button type="button" id="btn-parallax-toggle" class="chip is-active" aria-pressed="true">視差動態</button>
+            <button type="button" id="btn-cam-reset" class="chip">重設</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Visuals, Audio, Analysis & History -->
+      <aside class="panel-right">
+        <!-- Stone Styles & Scene Theme Card -->
+        <section class="card custom-card">
+          <h3 class="card-title">棋子變化與場景</h3>
+
+          <div class="sub-label">棋子材質風格</div>
+          <div class="style-grid" role="group" aria-label="棋子風格">
+            <button type="button" class="style-btn is-active" data-stone-style="classic">
+              <span class="style-pair">
+                <i class="swatch s-classic-b"></i>
+                <i class="swatch s-classic-w"></i>
+              </span>
+              <span>經典雲子</span>
+            </button>
+            <button type="button" class="style-btn" data-stone-style="jade">
+              <span class="style-pair">
+                <i class="swatch s-jade-b"></i>
+                <i class="swatch s-jade-w"></i>
+              </span>
+              <span>翡翠琉璃</span>
+            </button>
+            <button type="button" class="style-btn" data-stone-style="ink">
+              <span class="style-pair">
+                <i class="swatch s-ink-b"></i>
+                <i class="swatch s-ink-w"></i>
+              </span>
+              <span>水墨太極</span>
+            </button>
+            <button type="button" class="style-btn" data-stone-style="celestial">
+              <span class="style-pair">
+                <i class="swatch s-celestial-b"></i>
+                <i class="swatch s-celestial-w"></i>
+              </span>
+              <span>星辰霓虹</span>
+            </button>
+          </div>
+
+          <div class="sub-label">3D 場景氛圍</div>
+          <div class="theme-row" role="group" aria-label="場景主題">
+            <button type="button" class="chip is-active" data-board-theme="kaya">榧木茶室</button>
+            <button type="button" class="chip" data-board-theme="bamboo">竹林夜月</button>
+            <button type="button" class="chip" data-board-theme="scroll">山水雅閣</button>
+          </div>
+
+          <label class="switch-row">
+            <span>粒子衝擊與落子光效</span>
+            <input type="checkbox" id="chk-fx" checked />
+          </label>
+        </section>
+
+        <!-- Audio Mixer Card -->
+        <section class="card audio-card">
+          <h3 class="card-title">音效與背景音樂</h3>
+          <div class="audio-row">
+            <label class="switch-inline">
+              <input type="checkbox" id="chk-bgm" checked />
+              <span>背景古樂 (BGM)</span>
+            </label>
+            <input type="range" id="vol-bgm" min="0" max="100" value="42" aria-label="背景音樂音量" />
+          </div>
+          <div class="audio-row">
+            <label class="switch-inline">
+              <input type="checkbox" id="chk-sfx" checked />
+              <span>落子提子音效 (SFX)</span>
+            </label>
+            <input type="range" id="vol-sfx" min="0" max="100" value="80" aria-label="音效音量" />
+          </div>
+        </section>
+
+        <!-- Board Analysis & Move Log Card -->
+        <section class="card analysis-card">
+          <h3 class="card-title">氣眼局勢分析</h3>
+          <div id="analysis-summary" class="analysis-summary">
+            <div class="mini-stat"><span>打吃警告</span><strong id="stat-atari">0</strong></div>
+            <div class="mini-stat"><span>黑真眼</span><strong id="stat-black-eyes">0</strong></div>
+            <div class="mini-stat"><span>白真眼</span><strong id="stat-white-eyes">0</strong></div>
+            <div class="mini-stat"><span>雙眼活棋</span><strong id="stat-alive">0</strong></div>
+          </div>
+
+          <div id="hover-inspector" class="hover-inspector">
+            移動滑鼠至棋盤交叉點，可即時查看氣數、眼位與禁著判定。
+          </div>
+
+          <h4 class="sub-label history-heading">對局紀錄</h4>
+          <ol id="move-history" class="move-history" aria-label="落子手順紀錄"></ol>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Result / Scorecard Modal -->
+  <div id="modal-result" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-card result-card">
+      <div class="modal-ornament" aria-hidden="true">終局結算</div>
+      <h2 id="result-title" class="result-title">黑方獲勝</h2>
+      <p id="result-subtitle" class="result-subtitle">數子法結果</p>
+
+      <div class="result-rule-tabs" role="tablist" aria-label="切換計法檢視">
+        <button type="button" id="tab-score-chinese" class="chip is-active" role="tab" aria-selected="true">數子法（中／台）</button>
+        <button type="button" id="tab-score-japanese" class="chip" role="tab" aria-selected="false">比目法（日／韓）</button>
+      </div>
+
+      <table class="score-table">
+        <thead>
+          <tr>
+            <th>項目</th>
+            <th>黑方</th>
+            <th>白方</th>
+          </tr>
+        </thead>
+        <tbody id="score-table-body"></tbody>
+      </table>
+
+      <p id="result-note" class="result-note"></p>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-result-review" class="btn btn-secondary">檢視終局棋盤</button>
+        <button type="button" id="btn-result-new" class="btn btn-primary">再來一局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Guide Modal -->
+  <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-card rules-card">
+      <div class="modal-head">
+        <h2 id="rules-title">九路圍棋規則圖鑑</h2>
+        <button type="button" id="btn-rules-close" class="btn btn-ghost btn-sm" aria-label="關閉規則視窗">✕</button>
+      </div>
+
+      <div class="rules-grid">
+        <article class="rule-item">
+          <h3>一、基本行棋</h3>
+          <ul>
+            <li><strong>先手與交替：</strong>分先時黑棋先手，雙方黑白交替落子；亦可選擇「虛著／停一手」。</li>
+            <li><strong>落子位置：</strong>棋子必須落在縱橫線的「交叉點」上，下定後不可移動。</li>
+            <li><strong>連接成塊：</strong>上下左右直線相鄰的同色棋子會連成一塊，共享氣數（斜角不算相連）。</li>
+          </ul>
+        </article>
+
+        <article class="rule-item">
+          <h3>二、氣、提子與活棋</h3>
+          <ul>
+            <li><strong>氣與打吃：</strong>棋塊上下左右緊鄰的空點稱為「氣」；只剩 1 口氣時系統會發出「打吃」紅光警告。</li>
+            <li><strong>提子：</strong>堵住對方棋塊最後一口氣，立即將該棋塊移出棋盤並計入提子數。</li>
+            <li><strong>眼與活棋：</strong>被己方包圍且不易被破的單空點為「真眼」；擁有兩個以上真眼即成為不會被吃掉的活棋。</li>
+          </ul>
+        </article>
+
+        <article class="rule-item">
+          <h3>三、禁止規則</h3>
+          <ul>
+            <li><strong>禁著點（禁止自殺）：</strong>落子後己方立即沒氣，且不能同時提掉對方棋子時禁止落子（滑鼠懸停會提示 ✕）。</li>
+            <li><strong>打劫（禁同形）：</strong>雙方互提一子時，被提方不能立即在原位提回（標示「劫」），必須先在別處找劫材落子後才能再考慮提回。</li>
+          </ul>
+        </article>
+
+        <article class="rule-item">
+          <h3>四、終局、貼目與讓子</h3>
+          <ul>
+            <li><strong>終局方式：</strong>雙方連續虛著進入「點目確認死子」階段，或一方認輸直接結束。</li>
+            <li><strong>數子法（中／台）：</strong>活棋子數＋圍住的空點；白方加上貼目（九路常用 6.5 或 3.75 目）。</li>
+            <li><strong>比目法（日／韓）：</strong>圍住的空點＋對局提子＋終局死子；白方加上貼目（常見 6.5 目）。</li>
+            <li><strong>讓子棋：</strong>可選讓二至九子，黑棋先放置於指定星位，改由白方先手並預設貼目 0.5 目。</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <script src="./script.js"></script>
+</body>
+</html>
